@@ -61,12 +61,30 @@ jobs:
           name: mic-lyric-sync-mod
           path: mic-lyric-sync-mod.zip
 
+      - name: Generate release notes
+        if: steps.meta.outputs.should_release == 'true'
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          {
+            echo "## 包含的 Commit 變更"
+            if [[ -n "$PREV_TAG" ]]; then
+              echo "> 變更範圍：\`${PREV_TAG}..${{ steps.meta.outputs.tag_name }}\`"
+              echo ""
+              git log "${PREV_TAG}..HEAD" --format='- `%h` %s'
+            else
+              echo ""
+              git log -n 20 --format='- `%h` %s'
+            fi
+          } > release_notes.md
+          cat release_notes.md
+
       - name: Create GitHub Release
         if: steps.meta.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag_name }}
           name: ${{ steps.meta.outputs.release_name }}
+          body_path: release_notes.md
           files: mic-lyric-sync-mod.zip
           prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
